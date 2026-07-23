@@ -155,7 +155,7 @@ sequenceDiagram
 
 ## 6. Security Architecture
 
-1. **API Key Confidentiality**: The `ANTHROPIC_API_KEY` environment variable is stored strictly in Cloudflare Pages secret environment bindings. It is never exposed in client JS bundles, source code repositories, or client responses.
+1. **API Key Confidentiality**: The `LLM_API_KEY` environment variable is stored strictly in Cloudflare Pages secret environment bindings. It is never exposed in client JS bundles, source code repositories, or client responses.
 2. **Strict Request Input Sanitization**:
    - `emailContent`: Truncated and validated to maximum 2,000 characters.
    - `emailSubject`: Truncated and validated to maximum 200 characters.

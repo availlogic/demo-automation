@@ -125,7 +125,7 @@ npm run build
 To deploy to Cloudflare Pages:
 1. Connect this repository to a Cloudflare Pages project.
 2. Set build command: `npm run build` and output directory: `dist`.
-3. Add environment variable `ANTHROPIC_API_KEY` in Cloudflare Pages dashboard.
+3. Add environment variable `LLM_API_KEY` in Cloudflare Pages dashboard.
 4. Bind KV namespace `RATE_LIMIT_KV`.
 
 ---

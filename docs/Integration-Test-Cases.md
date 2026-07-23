@@ -166,6 +166,6 @@ This document specifies system boundary and integration test scenarios for the W
 - **Test ID**: `IT-SEC-02`
 - **Execution Verification**:
   1. Inspect response headers for `Access-Control-Allow-Origin`.
-  2. Scan client-side JavaScript build output (`dist/assets/*.js`) for `ANTHROPIC_API_KEY` string.
+  2. Scan client-side JavaScript build output (`dist/assets/*.js`) for `LLM_API_KEY` string.
 - **Expected Result**: CORS restricted to `https://automation.availlogic.com`. Zero API keys present in client frontend bundle.
 - **Priority**: Critical

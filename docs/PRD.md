@@ -191,7 +191,7 @@ The Workflow Simulator directly operationalizes the goals established in [Vision
 ## 12. Non-functional Requirements
 
 - **NFR-01 (Performance)**: End-to-end API response time under 2,000ms. Client-side bundle size under 150KB gzipped. Initial Page Load under 1.0s.
-- **NFR-02 (Security)**: `ANTHROPIC_API_KEY` stored exclusively in serverless environment variables. Zero exposure in client-side JS bundles. Zero persistence of submitted email text in database logs.
+- **NFR-02 (Security)**: `LLM_API_KEY` stored exclusively in serverless environment variables. Zero exposure in client-side JS bundles. Zero persistence of submitted email text in database logs.
 - **NFR-03 (Usability & Design Aesthetics)**: Fixed light-mode UI scheme adhering to Slate-50 background (`#F8FAFC`), White cards (`#FFFFFF`), Blue-600 primary accents (`#2563EB`), and Inter/system font stack. Responsive desktop (2-column) and mobile (single-column) layouts.
 - **NFR-04 (Reliability)**: API error handling with graceful client-side toast/banner notifications ("Something went wrong. Please try again.").
 - **NFR-05 (Accessibility)**: Semantic HTML tags (`<header>`, `<main>`, `<article>`, `<button>`), accessible contrast ratios (>4.5:1), and keyboard navigation support.

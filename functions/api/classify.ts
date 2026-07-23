@@ -1,5 +1,5 @@
 interface Env {
-  ANTHROPIC_API_KEY?: string;
+  LLM_API_KEY?: string;
 }
 
 interface RequestPayload {
@@ -57,7 +57,7 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
     );
   }
 
-  const apiKey = env.ANTHROPIC_API_KEY;
+  const apiKey = env.LLM_API_KEY;
 
   if (!apiKey) {
     // Deterministic fallback classifier when live API key is not configured

@@ -28,7 +28,7 @@
 
 ## Security Constraints
 
-- **API Key Confidentiality**: All LLM API keys (`ANTHROPIC_API_KEY`) must reside securely in serverless environment variables and never be exposed to the client bundle.
+- **API Key Confidentiality**: All LLM API keys (`LLM_API_KEY`) must reside securely in serverless environment variables and never be exposed to the client bundle.
 - **Input Validation**: Strict request payload size limits (`emailContent` <= 2000 chars, `emailSubject` <= 200 chars, `emailFrom` <= 100 chars).
 - **Rate Limiting**: Mandatory rate limiting per client IP (`CF-Connecting-IP`) backed by Cloudflare KV to prevent API quota exhaustion and abuse.
 

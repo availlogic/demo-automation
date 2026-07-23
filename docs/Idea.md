@@ -234,7 +234,7 @@ Uses Cloudflare KV to track per-IP request counts.
 
 | Variable | Description | Example |
 |----------|-------------|---------|
-| `ANTHROPIC_API_KEY` | Anthropic API key | `sk-ant-...` |
+| `LLM_API_KEY` | Anthropic API key | `sk-ant-...` |
 | `ANTHROPIC_BASE_URL` | Anthropic API base URL | `https://api.anthropic.com` |
 | `ANTHROPIC_MODEL` | Model identifier | `claude-sonnet-4-20250514` |
 | `RATE_LIMIT_MAX_REQUESTS` | Max requests per window per IP | `20` |

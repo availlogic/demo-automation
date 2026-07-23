@@ -88,4 +88,51 @@ describe('Edge API Handler (/api/classify)', () => {
     expect(json.success).toBe(false);
     expect(json.error).toContain('exceeds maximum allowed length of 2000 characters');
   });
+
+  it('uses LLM_API_KEY from environment variables when invoking upstream LLM', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          content: [
+            {
+              text: JSON.stringify({
+                intent: 'Product Inquiry',
+                confidenceScore: 95,
+                priority: 'low',
+                sentiment: 'positive',
+                department: 'Sales',
+                tags: ['info'],
+                suggestedReply: 'Hello, thanks for reaching out.',
+                reasoning: 'General question about product features.',
+              }),
+            },
+          ],
+        }),
+        { status: 200 }
+      )
+    );
+
+    const mockContext = {
+      request: new Request('https://automation.availlogic.com/api/classify', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ emailContent: 'Tell me more about your pricing.' }),
+      }),
+      env: { LLM_API_KEY: 'test-llm-api-key-123' },
+    } as any;
+
+    const response = await onRequestPost(mockContext);
+    expect(response.status).toBe(200);
+    expect(fetchSpy).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({
+        headers: expect.objectContaining({
+          'x-api-key': 'test-llm-api-key-123',
+        }),
+      })
+    );
+
+    fetchSpy.mockRestore();
+  });
 });
+
