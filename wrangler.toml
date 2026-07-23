@@ -1,6 +1,12 @@
 name = "workflow-simulator"
 pages_build_output_dir = "dist"
 
+[vars]
+LLM_BASE_URL = "https://api.minimaxi.com/anthropic" # 例如: https://api.openai.com/v1 或 Cloudflare Gateway / 其他第三方接口
+LLM_MODEL_NAME = "MiniMax-M3"            # 例如: gpt-4o-mini, deepseek-chat 等
+RATE_LIMIT_MAX = "10"                     # 限制单位时间内的最大请求次数
+
 kv_namespaces = [
   { binding = "RATE_LIMIT_KV", id = "8d5398f33a804ef49ca493b7035b2de4" }
 ]
+
