@@ -1,0 +1,6 @@
+name = "workflow-simulator"
+pages_build_output_dir = "dist"
+
+kv_namespaces = [
+  { binding = "RATE_LIMIT_KV", id = "rate_limit_kv_id" }
+]

@@ -1,0 +1,91 @@
+import { describe, it, expect, vi } from 'vitest';
+import { onRequestPost } from '../../functions/api/classify';
+import { onRequest as middleware } from '../../functions/api/_middleware';
+
+describe('Edge API Middleware (Rate Limiting)', () => {
+  it('allows requests under the 20 request/hour threshold', async () => {
+    let storedCount = 5;
+    const mockKv = {
+      get: vi.fn().mockImplementation(async () => storedCount.toString()),
+      put: vi.fn().mockImplementation(async () => undefined),
+    };
+
+    const mockEvent = {
+      request: new Request('https://automation.availlogic.com/api/classify', {
+        headers: { 'cf-connecting-ip': '192.168.1.1' },
+      }),
+      env: { RATE_LIMIT_KV: mockKv },
+      next: vi.fn().mockResolvedValue(new Response('OK', { status: 200 })),
+    } as any;
+
+    const response = await middleware(mockEvent);
+    expect(response.status).toBe(200);
+    expect(mockKv.put).toHaveBeenCalledWith(
+      'rate:192.168.1.1',
+      '6',
+      expect.objectContaining({ expirationTtl: 3600 })
+    );
+  });
+
+  it('returns HTTP 429 when rate limit threshold (20 req/hr) is breached', async () => {
+    const mockKv = {
+      get: vi.fn().mockResolvedValue('20'),
+      put: vi.fn(),
+    };
+
+    const mockEvent = {
+      request: new Request('https://automation.availlogic.com/api/classify', {
+        headers: { 'cf-connecting-ip': '192.168.1.1' },
+      }),
+      env: { RATE_LIMIT_KV: mockKv },
+      next: vi.fn(),
+    } as any;
+
+    const response = await middleware(mockEvent);
+    expect(response.status).toBe(429);
+
+    const json = await response.json();
+    expect(json.success).toBe(false);
+    expect(json.error).toContain('Rate limit exceeded');
+    expect(json.retryAfter).toBe(3600);
+  });
+});
+
+describe('Edge API Handler (/api/classify)', () => {
+  it('returns HTTP 400 when request body is missing or empty emailContent', async () => {
+    const mockContext = {
+      request: new Request('https://automation.availlogic.com/api/classify', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ emailContent: '   ' }),
+      }),
+      env: {},
+    } as any;
+
+    const response = await onRequestPost(mockContext);
+    expect(response.status).toBe(400);
+
+    const json = await response.json();
+    expect(json.success).toBe(false);
+    expect(json.error).toContain('emailContent is required');
+  });
+
+  it('returns HTTP 400 when emailContent exceeds 2000 characters limit', async () => {
+    const longText = 'a'.repeat(2001);
+    const mockContext = {
+      request: new Request('https://automation.availlogic.com/api/classify', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ emailContent: longText }),
+      }),
+      env: {},
+    } as any;
+
+    const response = await onRequestPost(mockContext);
+    expect(response.status).toBe(400);
+
+    const json = await response.json();
+    expect(json.success).toBe(false);
+    expect(json.error).toContain('exceeds maximum allowed length of 2000 characters');
+  });
+});
