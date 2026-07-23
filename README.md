@@ -129,6 +129,7 @@ To deploy to Cloudflare Pages:
    - `LLM_API_KEY` (Required): Secret API key for the LLM provider.
    - `LLM_BASE_URL` (Optional): Endpoint URL (default: `https://api.anthropic.com/v1/messages`).
    - `LLM_MODEL_NAME` (Optional): Model identifier (default: `claude-3-5-sonnet-20241022`).
+   - `RATE_LIMIT_MAX` (Optional): Maximum allowed classification requests per hour per IP (default: `20`).
 4. Bind KV namespace `RATE_LIMIT_KV`.
 
 ---

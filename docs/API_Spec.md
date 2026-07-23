@@ -213,7 +213,7 @@ Returned when payload validation fails (missing `emailContent`, content exceeds 
 ```
 
 ### 3.2 HTTP 429 Too Many Requests
-Returned by Cloudflare KV rate limiting middleware when a single IP exceeds 20 requests within 3600 seconds.
+Returned by Cloudflare KV rate limiting middleware when a single IP exceeds the request threshold (`RATE_LIMIT_MAX` env variable, default: 20 requests per hour) within 3600 seconds.
 
 **Response Headers**:
 - `Retry-After`: `3600`

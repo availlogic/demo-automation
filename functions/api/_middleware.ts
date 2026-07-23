@@ -8,6 +8,7 @@ export interface EventContext<Env, P extends string, Data> {
 }
 
 interface Env {
+  RATE_LIMIT_MAX?: string;
   RATE_LIMIT_KV?: {
     get(key: string): Promise<string | null>;
     put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void>;
@@ -26,15 +27,18 @@ export async function onRequest(context: EventContext<Env, any, any>): Promise<R
   const kv = env.RATE_LIMIT_KV;
 
   if (kv) {
+    const parsedMax = env.RATE_LIMIT_MAX ? parseInt(env.RATE_LIMIT_MAX, 10) : NaN;
+    const maxRequests = !isNaN(parsedMax) && parsedMax > 0 ? parsedMax : 20;
+
     const kvKey = `rate:${clientIp}`;
     const currentCountStr = await kv.get(kvKey);
     const currentCount = currentCountStr ? parseInt(currentCountStr, 10) : 0;
 
-    if (currentCount >= 20) {
+    if (currentCount >= maxRequests) {
       return new Response(
         JSON.stringify({
           success: false,
-          error: 'Rate limit exceeded. Maximum 20 classification requests allowed per hour.',
+          error: `Rate limit exceeded. Maximum ${maxRequests} classification requests allowed per hour.`,
           retryAfter: 3600,
         }),
         {

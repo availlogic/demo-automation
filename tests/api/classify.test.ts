@@ -27,7 +27,7 @@ describe('Edge API Middleware (Rate Limiting)', () => {
     );
   });
 
-  it('returns HTTP 429 when rate limit threshold (20 req/hr) is breached', async () => {
+  it('returns HTTP 429 when rate limit threshold (20 req/hr default) is breached', async () => {
     const mockKv = {
       get: vi.fn().mockResolvedValue('20'),
       put: vi.fn(),
@@ -47,7 +47,76 @@ describe('Edge API Middleware (Rate Limiting)', () => {
     const json = await response.json();
     expect(json.success).toBe(false);
     expect(json.error).toContain('Rate limit exceeded');
+    expect(json.error).toContain('20 classification requests allowed per hour');
     expect(json.retryAfter).toBe(3600);
+  });
+
+  it('allows requests up to custom RATE_LIMIT_MAX when specified in env', async () => {
+    let storedCount = 20;
+    const mockKv = {
+      get: vi.fn().mockImplementation(async () => storedCount.toString()),
+      put: vi.fn().mockImplementation(async () => undefined),
+    };
+
+    const mockEvent = {
+      request: new Request('https://automation.availlogic.com/api/classify', {
+        headers: { 'cf-connecting-ip': '192.168.1.1' },
+      }),
+      env: { RATE_LIMIT_KV: mockKv, RATE_LIMIT_MAX: '50' },
+      next: vi.fn().mockResolvedValue(new Response('OK', { status: 200 })),
+    } as any;
+
+    const response = await middleware(mockEvent);
+    expect(response.status).toBe(200);
+    expect(mockKv.put).toHaveBeenCalledWith(
+      'rate:192.168.1.1',
+      '21',
+      expect.objectContaining({ expirationTtl: 3600 })
+    );
+  });
+
+  it('returns HTTP 429 when custom RATE_LIMIT_MAX is breached', async () => {
+    const mockKv = {
+      get: vi.fn().mockResolvedValue('50'),
+      put: vi.fn(),
+    };
+
+    const mockEvent = {
+      request: new Request('https://automation.availlogic.com/api/classify', {
+        headers: { 'cf-connecting-ip': '192.168.1.1' },
+      }),
+      env: { RATE_LIMIT_KV: mockKv, RATE_LIMIT_MAX: '50' },
+      next: vi.fn(),
+    } as any;
+
+    const response = await middleware(mockEvent);
+    expect(response.status).toBe(429);
+
+    const json = await response.json();
+    expect(json.success).toBe(false);
+    expect(json.error).toContain('Rate limit exceeded');
+    expect(json.error).toContain('50 classification requests allowed per hour');
+  });
+
+  it('falls back to default 20 if RATE_LIMIT_MAX is invalid string', async () => {
+    const mockKv = {
+      get: vi.fn().mockResolvedValue('20'),
+      put: vi.fn(),
+    };
+
+    const mockEvent = {
+      request: new Request('https://automation.availlogic.com/api/classify', {
+        headers: { 'cf-connecting-ip': '192.168.1.1' },
+      }),
+      env: { RATE_LIMIT_KV: mockKv, RATE_LIMIT_MAX: 'invalid-num' },
+      next: vi.fn(),
+    } as any;
+
+    const response = await middleware(mockEvent);
+    expect(response.status).toBe(429);
+
+    const json = await response.json();
+    expect(json.error).toContain('20 classification requests allowed per hour');
   });
 });
 

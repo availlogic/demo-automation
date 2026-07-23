@@ -105,7 +105,7 @@ automation-demo/
   - Intercepts all requests targeting `/api/*`.
   - Extracts client IP from `CF-Connecting-IP` (or `x-forwarded-for` fallback).
   - Queries Cloudflare KV binding (`RATE_LIMIT_KV`) for key `rate:{ip}`.
-  - If counter >= 20, halts request execution and returns HTTP 429 with `Retry-After: 3600`.
+  - If counter >= `RATE_LIMIT_MAX` (configured via env variable, default: 20), halts request execution and returns HTTP 429 with `Retry-After: 3600`.
   - Otherwise, increments counter, refreshes 3600s TTL, and passes execution to downstream handlers.
 - **`functions/api/classify.ts`**:
   - Validates HTTP method (`POST`).
