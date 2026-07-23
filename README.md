@@ -125,7 +125,10 @@ npm run build
 To deploy to Cloudflare Pages:
 1. Connect this repository to a Cloudflare Pages project.
 2. Set build command: `npm run build` and output directory: `dist`.
-3. Add environment variable `LLM_API_KEY` in Cloudflare Pages dashboard.
+3. Configure environment variables in Cloudflare Pages dashboard (**Settings** -> **Environment variables**):
+   - `LLM_API_KEY` (Required): Secret API key for the LLM provider.
+   - `LLM_BASE_URL` (Optional): Endpoint URL (default: `https://api.anthropic.com/v1/messages`).
+   - `LLM_MODEL_NAME` (Optional): Model identifier (default: `claude-3-5-sonnet-20241022`).
 4. Bind KV namespace `RATE_LIMIT_KV`.
 
 ---

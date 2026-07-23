@@ -181,7 +181,7 @@ The Workflow Simulator directly operationalizes the goals established in [Vision
   - Validate `emailSubject` (optional, string, max 200 chars).
   - Validate `emailFrom` (optional, string, max 100 chars).
   - Return HTTP 400 Bad Request on invalid payloads.
-- **FR-15 (LLM Provider Integration)**: Invoke Anthropic API (`claude-sonnet-4-20250514` or configured model) with a strict system prompt enforcing valid JSON output.
+- **FR-15 (LLM Provider Integration)**: Invoke LLM provider API endpoint (configurable via `LLM_BASE_URL` and `LLM_MODEL_NAME`, defaulting to Anthropic API `claude-3-5-sonnet-20241022`) with a strict system prompt enforcing valid JSON output.
 - **FR-16 (Rate Limiting Middleware)**: Enforce IP-based rate limiting via Cloudflare KV (`rate:{ip}` key):
   - Limit: Configurable (default 20 requests per hour per IP).
   - On limit breach: Return HTTP 429 Too Many Requests with friendly error response.
@@ -220,7 +220,7 @@ The Workflow Simulator directly operationalizes the goals established in [Vision
 - **Frontend**: Vite + React 18 + TypeScript.
 - **Styling**: Vanilla CSS / Tailwind CSS (strict light mode UI palette).
 - **Backend Edge**: Cloudflare Pages Functions (`functions/api/classify.ts`) + Cloudflare KV binding.
-- **LLM Endpoint**: Anthropic API (`claude-sonnet-4-20250514`).
+- **LLM Endpoint**: Configurable via `LLM_BASE_URL` & `LLM_MODEL_NAME` (default: Anthropic API `claude-3-5-sonnet-20241022`).
 - **Hosting Domain**: `automation.availlogic.com`.
 - **Node.js Target**: Node.js 20.x environment (`npm run build`, output `dist`).
 

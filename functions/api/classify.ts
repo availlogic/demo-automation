@@ -1,5 +1,7 @@
 interface Env {
   LLM_API_KEY?: string;
+  LLM_BASE_URL?: string;
+  LLM_MODEL_NAME?: string;
 }
 
 interface RequestPayload {
@@ -79,7 +81,10 @@ Email Sender: ${payload.emailFrom || 'N/A'}
 Email Body:
 ${emailContent}`;
 
-    const anthropicResponse = await fetch('https://api.anthropic.com/v1/messages', {
+    const baseUrl = env.LLM_BASE_URL || 'https://api.anthropic.com/v1/messages';
+    const modelName = env.LLM_MODEL_NAME || 'claude-3-5-sonnet-20241022';
+
+    const anthropicResponse = await fetch(baseUrl, {
       method: 'POST',
       headers: {
         'x-api-key': apiKey,
@@ -87,7 +92,7 @@ ${emailContent}`;
         'content-type': 'application/json',
       },
       body: JSON.stringify({
-        model: 'claude-3-5-sonnet-20241022',
+        model: modelName,
         max_tokens: 1000,
         system: SYSTEM_PROMPT,
         messages: [{ role: 'user', content: userPrompt }],

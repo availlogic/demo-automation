@@ -234,9 +234,9 @@ Uses Cloudflare KV to track per-IP request counts.
 
 | Variable | Description | Example |
 |----------|-------------|---------|
-| `LLM_API_KEY` | Anthropic API key | `sk-ant-...` |
-| `ANTHROPIC_BASE_URL` | Anthropic API base URL | `https://api.anthropic.com` |
-| `ANTHROPIC_MODEL` | Model identifier | `claude-sonnet-4-20250514` |
+| `LLM_API_KEY` | LLM API key (Required) | `sk-ant-...` |
+| `LLM_BASE_URL` | LLM API endpoint base URL (Optional) | `https://api.anthropic.com/v1/messages` |
+| `LLM_MODEL_NAME` | LLM model identifier (Optional) | `claude-3-5-sonnet-20241022` |
 | `RATE_LIMIT_MAX_REQUESTS` | Max requests per window per IP | `20` |
 | `RATE_LIMIT_WINDOW_SECONDS` | Rate limit window in seconds | `3600` |
 | `KV_NAMESPACE` | KV namespace binding name | (bound in wrangler.toml) |

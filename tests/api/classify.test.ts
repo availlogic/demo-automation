@@ -124,7 +124,7 @@ describe('Edge API Handler (/api/classify)', () => {
     const response = await onRequestPost(mockContext);
     expect(response.status).toBe(200);
     expect(fetchSpy).toHaveBeenCalledWith(
-      expect.any(String),
+      'https://api.anthropic.com/v1/messages',
       expect.objectContaining({
         headers: expect.objectContaining({
           'x-api-key': 'test-llm-api-key-123',
@@ -134,5 +134,54 @@ describe('Edge API Handler (/api/classify)', () => {
 
     fetchSpy.mockRestore();
   });
+
+  it('uses custom LLM_BASE_URL and LLM_MODEL_NAME when provided in env', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          content: [
+            {
+              text: JSON.stringify({
+                intent: 'Technical Support',
+                confidenceScore: 90,
+                priority: 'medium',
+                sentiment: 'neutral',
+                department: 'Technical Team',
+                tags: ['custom'],
+                suggestedReply: 'Support response.',
+                reasoning: 'Custom model response.',
+              }),
+            },
+          ],
+        }),
+        { status: 200 }
+      )
+    );
+
+    const mockContext = {
+      request: new Request('https://automation.availlogic.com/api/classify', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ emailContent: 'API returning 500 error.' }),
+      }),
+      env: {
+        LLM_API_KEY: 'test-key',
+        LLM_BASE_URL: 'https://custom-llm.example.com/v1/messages',
+        LLM_MODEL_NAME: 'custom-claude-model-v2',
+      },
+    } as any;
+
+    const response = await onRequestPost(mockContext);
+    expect(response.status).toBe(200);
+    expect(fetchSpy).toHaveBeenCalledWith(
+      'https://custom-llm.example.com/v1/messages',
+      expect.objectContaining({
+        body: expect.stringContaining('"model":"custom-claude-model-v2"'),
+      })
+    );
+
+    fetchSpy.mockRestore();
+  });
 });
+
 
