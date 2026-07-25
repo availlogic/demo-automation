@@ -54,7 +54,7 @@ The system is built on a serverless single-page application architecture:
 1. **Documentation as Single Source of Truth (SSOT)**: Implementation strictly follows specifications defined in `docs/`.
 2. **Test-Driven Development (TDD)**: Comprehensive unit, component, and API test coverage via Vitest and React Testing Library.
 3. **Zero Friction Proof of Value**: Live LLM execution without mandatory signup forms.
-4. **Lead Conversion Integration**: Seamlessly integrated topbar and footer banners linking to `availlogic.com` for consultation bookings.
+4. **Seamless Iframe Embedding**: Clean layout optimized for embedding within the main site via iframe without redundant headers or footers.
 
 ---
 

@@ -3,11 +3,9 @@ import { EmailScenario, ClassificationResult, AuditLogEntry, ExecutionStatus } f
 import { SAMPLE_EMAILS } from './data/sampleEmails';
 import { classifyEmail } from './utils/api';
 import { generateAuditLog } from './utils/auditLogBuilder';
-import Topbar from './components/Topbar';
 import IntroBanner from './components/IntroBanner';
 import EmailInbox from './components/EmailInbox';
 import AnalysisPanel from './components/AnalysisPanel';
-import BottomCTA from './components/BottomCTA';
 
 const App: React.FC = () => {
 
@@ -70,8 +68,6 @@ const App: React.FC = () => {
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 font-sans">
-      <Topbar />
-
       <main className="flex-1">
         <IntroBanner />
 
@@ -108,8 +104,6 @@ const App: React.FC = () => {
           </div>
         </div>
       </main>
-
-      <BottomCTA />
     </div>
   );
 };
