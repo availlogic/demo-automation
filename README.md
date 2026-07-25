@@ -146,3 +146,16 @@ To deploy to Cloudflare Pages:
 1. Click the **"Write Custom Email"** tab.
 2. Paste customer email text (up to 2,000 characters).
 3. Click **"Run AI Automation"** to extract custom intent, sentiment, department, and draft response.
+
+---
+
+## Iframe Embedding & Auto-Height Communication
+
+When embedded in an `<iframe>` on the main site (`availlogic.com`), the application uses the `useIframeAutoHeight` hook (`src/hooks/useIframeAutoHeight.ts`) to dynamically calculate page body height and notify the parent window via `postMessage`.
+
+### Message Specification
+- **Event Type**: `AVAILLOGIC_DEMO_RESIZE`
+- **Payload Format**: `{ type: 'AVAILLOGIC_DEMO_RESIZE', height: number }`
+- **Target Origin**: `'*'`
+- **Triggers**: Initial mount, `window` load/resize, and DOM tree mutations via `ResizeObserver`.
+
