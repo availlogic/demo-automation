@@ -3,8 +3,6 @@ import { EmailScenario, ClassificationResult, AuditLogEntry, ExecutionStatus } f
 import { SAMPLE_EMAILS } from './data/sampleEmails';
 import { classifyEmail } from './utils/api';
 import { generateAuditLog } from './utils/auditLogBuilder';
-import { useIframeAutoHeight } from './hooks/useIframeAutoHeight';
-
 import Topbar from './components/Topbar';
 import IntroBanner from './components/IntroBanner';
 import EmailInbox from './components/EmailInbox';
@@ -12,7 +10,6 @@ import AnalysisPanel from './components/AnalysisPanel';
 import BottomCTA from './components/BottomCTA';
 
 const App: React.FC = () => {
-  useIframeAutoHeight();
 
   const [activeTab, setActiveTab] = useState<'sample' | 'custom'>('sample');
   const [selectedScenario, setSelectedScenario] = useState<EmailScenario | null>(SAMPLE_EMAILS[0]);

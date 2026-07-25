@@ -150,13 +150,4 @@ To deploy to Cloudflare Pages:
 
 ---
 
-## Iframe Embedding & Auto-Height Communication
-
-When embedded in an `<iframe>` on the main site (`availlogic.com`), the application uses the `useIframeAutoHeight` hook (`src/hooks/useIframeAutoHeight.ts`) to dynamically calculate page body height and notify the parent window via `postMessage`.
-
-### Message Specification
-- **Event Type**: `AVAILLOGIC_DEMO_RESIZE`
-- **Payload Format**: `{ type: 'AVAILLOGIC_DEMO_RESIZE', height: number }`
-- **Target Origin**: `'*'`
-- **Triggers**: Initial mount, `window` load/resize, and DOM tree mutations via `ResizeObserver`.
 
