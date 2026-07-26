@@ -44,7 +44,7 @@ The system is built on a serverless single-page application architecture:
 
 - **Frontend SPA**: React 18 + Vite 5 + TypeScript 5 styled with Tailwind CSS (light-mode palette: Slate-50 background `#F8FAFC`, White cards `#FFFFFF`, Blue-600 accents `#2563EB`).
 - **Serverless Edge Handlers**: Cloudflare Pages Functions (`functions/api/classify.ts`, `functions/api/_middleware.ts`).
-- **Abuse Prevention**: Cloudflare KV IP-based rate limiting (max 20 requests per hour per IP).
+- **Abuse Prevention**: Cloudflare KV IP-based sliding window rate limiting (max 20 requests per hour per IP, stored as a JSON array of timestamps).
 - **Zero Storage Guarantee**: Email text processed strictly in edge memory without persistence.
 
 ---

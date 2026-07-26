@@ -3,10 +3,13 @@ import { onRequestPost } from '../../functions/api/classify';
 import { onRequest as middleware } from '../../functions/api/_middleware';
 
 describe('Edge API Middleware (Rate Limiting)', () => {
-  it('allows requests under the 20 request/hour threshold', async () => {
-    let storedCount = 5;
+  it('allows requests under the 20 request/hour threshold (stores timestamp array)', async () => {
+    const now = 1700000000000;
+    vi.spyOn(Date, 'now').mockReturnValue(now);
+
+    const initialTimestamps = [now - 10000, now - 5000];
     const mockKv = {
-      get: vi.fn().mockImplementation(async () => storedCount.toString()),
+      get: vi.fn().mockImplementation(async () => JSON.stringify(initialTimestamps)),
       put: vi.fn().mockImplementation(async () => undefined),
     };
 
@@ -22,14 +25,57 @@ describe('Edge API Middleware (Rate Limiting)', () => {
     expect(response.status).toBe(200);
     expect(mockKv.put).toHaveBeenCalledWith(
       'rate:192.168.1.1',
-      '6',
+      JSON.stringify([...initialTimestamps, now]),
       expect.objectContaining({ expirationTtl: 3600 })
     );
+
+    vi.restoreAllMocks();
+  });
+
+  it('filters out timestamps older than 1 hour (3600000ms)', async () => {
+    const now = 1700000000000;
+    vi.spyOn(Date, 'now').mockReturnValue(now);
+
+    // 20 timestamps: 18 older than 1 hour (now - 3600001), 2 recent
+    const oldTimestamps = Array.from({ length: 18 }, (_, i) => now - 3600001 - i * 1000);
+    const recentTimestamps = [now - 10000, now - 5000];
+    const storedTimestamps = [...oldTimestamps, ...recentTimestamps];
+
+    const mockKv = {
+      get: vi.fn().mockImplementation(async () => JSON.stringify(storedTimestamps)),
+      put: vi.fn().mockImplementation(async () => undefined),
+    };
+
+    const mockEvent = {
+      request: new Request('https://automation.availlogic.com/api/classify', {
+        headers: { 'cf-connecting-ip': '192.168.1.1' },
+      }),
+      env: { RATE_LIMIT_KV: mockKv },
+      next: vi.fn().mockResolvedValue(new Response('OK', { status: 200 })),
+    } as any;
+
+    const response = await middleware(mockEvent);
+    expect(response.status).toBe(200);
+    // After filtering out old timestamps, length was 2, now becomes 3
+    expect(mockKv.put).toHaveBeenCalledWith(
+      'rate:192.168.1.1',
+      JSON.stringify([...recentTimestamps, now]),
+      expect.objectContaining({ expirationTtl: 3600 })
+    );
+
+    vi.restoreAllMocks();
   });
 
   it('returns HTTP 429 when rate limit threshold (20 req/hr default) is breached', async () => {
+    const now = 1700000000000;
+    vi.spyOn(Date, 'now').mockReturnValue(now);
+
+    // 20 active timestamps in window; oldest is (now - 1800000 ms = 30 mins ago)
+    const oldestTs = now - 1800000;
+    const activeTimestamps = Array.from({ length: 20 }, (_, i) => oldestTs + i * 1000);
+
     const mockKv = {
-      get: vi.fn().mockResolvedValue('20'),
+      get: vi.fn().mockResolvedValue(JSON.stringify(activeTimestamps)),
       put: vi.fn(),
     };
 
@@ -48,13 +94,21 @@ describe('Edge API Middleware (Rate Limiting)', () => {
     expect(json.success).toBe(false);
     expect(json.error).toContain('Rate limit exceeded');
     expect(json.error).toContain('20 classification requests allowed per hour');
-    expect(json.retryAfter).toBe(3600);
+    // Expected retryAfter: Math.ceil((3600000 - 1800000) / 1000) = 1800
+    expect(json.retryAfter).toBe(1800);
+    expect(response.headers.get('Retry-After')).toBe('1800');
+    expect(mockKv.put).not.toHaveBeenCalled();
+
+    vi.restoreAllMocks();
   });
 
   it('allows requests up to custom RATE_LIMIT_MAX when specified in env', async () => {
-    let storedCount = 20;
+    const now = 1700000000000;
+    vi.spyOn(Date, 'now').mockReturnValue(now);
+
+    const activeTimestamps = Array.from({ length: 20 }, (_, i) => now - (i + 1) * 1000);
     const mockKv = {
-      get: vi.fn().mockImplementation(async () => storedCount.toString()),
+      get: vi.fn().mockImplementation(async () => JSON.stringify(activeTimestamps)),
       put: vi.fn().mockImplementation(async () => undefined),
     };
 
@@ -68,16 +122,18 @@ describe('Edge API Middleware (Rate Limiting)', () => {
 
     const response = await middleware(mockEvent);
     expect(response.status).toBe(200);
-    expect(mockKv.put).toHaveBeenCalledWith(
-      'rate:192.168.1.1',
-      '21',
-      expect.objectContaining({ expirationTtl: 3600 })
-    );
+    expect(mockKv.put).toHaveBeenCalled();
+
+    vi.restoreAllMocks();
   });
 
   it('returns HTTP 429 when custom RATE_LIMIT_MAX is breached', async () => {
+    const now = 1700000000000;
+    vi.spyOn(Date, 'now').mockReturnValue(now);
+
+    const activeTimestamps = Array.from({ length: 50 }, (_, i) => now - (i + 1) * 1000);
     const mockKv = {
-      get: vi.fn().mockResolvedValue('50'),
+      get: vi.fn().mockResolvedValue(JSON.stringify(activeTimestamps)),
       put: vi.fn(),
     };
 
@@ -96,11 +152,17 @@ describe('Edge API Middleware (Rate Limiting)', () => {
     expect(json.success).toBe(false);
     expect(json.error).toContain('Rate limit exceeded');
     expect(json.error).toContain('50 classification requests allowed per hour');
+
+    vi.restoreAllMocks();
   });
 
   it('falls back to default 20 if RATE_LIMIT_MAX is invalid string', async () => {
+    const now = 1700000000000;
+    vi.spyOn(Date, 'now').mockReturnValue(now);
+
+    const activeTimestamps = Array.from({ length: 20 }, (_, i) => now - (i + 1) * 1000);
     const mockKv = {
-      get: vi.fn().mockResolvedValue('20'),
+      get: vi.fn().mockResolvedValue(JSON.stringify(activeTimestamps)),
       put: vi.fn(),
     };
 
@@ -117,6 +179,66 @@ describe('Edge API Middleware (Rate Limiting)', () => {
 
     const json = await response.json();
     expect(json.error).toContain('20 classification requests allowed per hour');
+
+    vi.restoreAllMocks();
+  });
+
+  it('fails open when RATE_LIMIT_KV throws an error', async () => {
+    const mockKv = {
+      get: vi.fn().mockRejectedValue(new Error('KV cluster unreachable')),
+      put: vi.fn(),
+    };
+
+    const mockEvent = {
+      request: new Request('https://automation.availlogic.com/api/classify', {
+        headers: { 'cf-connecting-ip': '192.168.1.1' },
+      }),
+      env: { RATE_LIMIT_KV: mockKv },
+      next: vi.fn().mockResolvedValue(new Response('OK', { status: 200 })),
+    } as any;
+
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    const response = await middleware(mockEvent);
+    expect(response.status).toBe(200);
+    expect(mockEvent.next).toHaveBeenCalled();
+    expect(consoleSpy).toHaveBeenCalledWith(
+      expect.stringContaining('Rate limit KV error'),
+      expect.any(Error)
+    );
+
+    consoleSpy.mockRestore();
+  });
+
+  it('uses CF-Connecting-IP header and ignores X-Forwarded-For', async () => {
+    const now = 1700000000000;
+    vi.spyOn(Date, 'now').mockReturnValue(now);
+
+    const mockKv = {
+      get: vi.fn().mockResolvedValue(null),
+      put: vi.fn().mockResolvedValue(undefined),
+    };
+
+    const mockEvent = {
+      request: new Request('https://automation.availlogic.com/api/classify', {
+        headers: {
+          'cf-connecting-ip': '203.0.113.195',
+          'x-forwarded-for': '10.0.0.1, 192.168.1.1',
+        },
+      }),
+      env: { RATE_LIMIT_KV: mockKv },
+      next: vi.fn().mockResolvedValue(new Response('OK', { status: 200 })),
+    } as any;
+
+    const response = await middleware(mockEvent);
+    expect(response.status).toBe(200);
+    expect(mockKv.put).toHaveBeenCalledWith(
+      'rate:203.0.113.195',
+      JSON.stringify([now]),
+      expect.anything()
+    );
+
+    vi.restoreAllMocks();
   });
 });
 

@@ -213,16 +213,16 @@ Returned when payload validation fails (missing `emailContent`, content exceeds 
 ```
 
 ### 3.2 HTTP 429 Too Many Requests
-Returned by Cloudflare KV rate limiting middleware when a single IP exceeds the request threshold (`RATE_LIMIT_MAX` env variable, default: 20 requests per hour) within 3600 seconds.
+Returned by Cloudflare KV rate limiting middleware when a single IP exceeds the sliding window request threshold (`RATE_LIMIT_MAX` env variable, default: 20 requests per hour) within a rolling 3600-second window.
 
 **Response Headers**:
-- `Retry-After`: `3600`
+- `Retry-After`: Dynamic value in seconds until the oldest request timestamp expires from the 1-hour window (e.g. `1800`).
 
 ```json
 {
-  "error": "Demo rate limit exceeded. You can make up to 20 requests per hour.",
-  "code": "RATE_LIMIT_EXCEEDED",
-  "retryAfter": 3600
+  "success": false,
+  "error": "Rate limit exceeded. Maximum 20 classification requests allowed per hour.",
+  "retryAfter": 1800
 }
 ```
 

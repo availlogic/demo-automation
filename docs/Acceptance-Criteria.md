@@ -121,11 +121,12 @@ This document establishes the official Acceptance Criteria (AC) and Definition o
 ### AC-09: Per-IP Rate Limiting & HTTP 429 Error Handling
 - **Feature Module**: Cloudflare KV Rate Limiting (`FR-16`, `BR-01`)
 - **Acceptance Conditions**:
-  - [ ] Cloudflare KV middleware limits requests to max 20 per 3600 seconds per IP.
-  - [ ] Exceeding 20 requests returns HTTP 429 with `Retry-After: 3600` header.
+  - [ ] Cloudflare KV middleware limits requests to max 20 per rolling 1-hour (3,600,000 ms) window per IP using Sliding Window Log timestamp arrays.
+  - [ ] Exceeding limit returns HTTP 429 with dynamic `Retry-After` header indicating remaining seconds.
   - [ ] UI renders clear alert banner: `"Demo rate limit exceeded. You can make up to 20 requests per hour."`.
 - **Definition of Done (DoD)**:
-  - KV counter increment and 3600s TTL verified.
+  - Timestamp array filtering and 3600s key cleanup TTL verified.
+  - Fail-open fallback verified in case of KV service errors.
   - User cannot submit additional classification requests while rate limited.
 
 ---

@@ -103,10 +103,12 @@ automation-demo/
 
 - **`functions/api/_middleware.ts`**:
   - Intercepts all requests targeting `/api/*`.
-  - Extracts client IP from `CF-Connecting-IP` (or `x-forwarded-for` fallback).
-  - Queries Cloudflare KV binding (`RATE_LIMIT_KV`) for key `rate:{ip}`.
-  - If counter >= `RATE_LIMIT_MAX` (configured via env variable, default: 20), halts request execution and returns HTTP 429 with `Retry-After: 3600`.
-  - Otherwise, increments counter, refreshes 3600s TTL, and passes execution to downstream handlers.
+  - Extracts client IP strictly from `CF-Connecting-IP` header (ignoring `x-forwarded-for`).
+  - Queries Cloudflare KV binding (`RATE_LIMIT_KV`) for key `rate:{ip}` storing a JSON array of millisecond timestamps.
+  - Filters out timestamps older than 1 hour (3,600,000 ms).
+  - If valid timestamp count >= `RATE_LIMIT_MAX` (configured via env variable, default: 20), halts request execution and returns HTTP 429 with dynamic `Retry-After` header.
+  - Otherwise, pushes current timestamp `Date.now()` to the array, writes back to KV with `expirationTtl: 3600` (for inactive key cleanup), and passes execution to downstream handlers.
+  - Implements fail-open error handling if KV reads/writes fail due to edge service degradation.
 - **`functions/api/classify.ts`**:
   - Validates HTTP method (`POST`).
   - Validates payload structure and string length bounds (`emailContent` <= 2000 chars).
@@ -135,14 +137,15 @@ sequenceDiagram
     App->>Edge: POST /api/classify { emailContent, emailSubject, emailFrom }
     
     Edge->>KV: GET rate:{client_ip}
-    KV-->>Edge: Returns count (e.g. 5)
+    KV-->>Edge: Returns JSON timestamp array (e.g. "[1700000000000, ...]")
+    Edge->>Edge: Filter timestamps > 1 hour old (now - ts < 3600000)
     
-    alt Rate Limit Exceeded (count >= 20)
+    alt Rate Limit Exceeded (active count >= 20)
         Edge-->>App: HTTP 429 Too Many Requests { error, retryAfter }
         App->>App: Set state rateLimited = true
         App->>User: Render RateLimitBanner alert
-    else Rate Limit OK (count < 20)
-        Edge->>KV: PUT rate:{client_ip} (count + 1, TTL=3600s)
+    else Rate Limit OK (active count < 20)
+        Edge->>KV: PUT rate:{client_ip} [timestamps + now] (TTL=3600s)
         Edge->>Anthropic: POST /v1/messages (System Prompt + Email)
         Anthropic-->>Edge: HTTP 200 OK { JSON output }
         Edge-->>App: HTTP 200 OK { classification, suggestedReply, reasoning }

@@ -19,7 +19,7 @@ This architectural choice yields three critical advantages:
 
 ## 2. Distributed Key-Value Store (Cloudflare KV)
 
-The single backend persistence mechanism is **Cloudflare KV**, used strictly for enforcing per-IP rate limits to protect Anthropic API quotas.
+The single backend persistence mechanism is **Cloudflare KV**, used strictly for enforcing per-IP sliding window rate limits to protect Anthropic API quotas.
 
 ### 2.1 KV Namespace Configuration
 
@@ -32,53 +32,92 @@ The single backend persistence mechanism is **Cloudflare KV**, used strictly for
   id = "<CLOUDFLARE_KV_NAMESPACE_ID>"
   ```
 
-### 2.2 Key Schema & Value Lifecycle
+### 2.2 Key Schema & Value Lifecycle (Sliding Window Log)
 
 | Property | Specification | Example |
 | :--- | :--- | :--- |
-| **Key Pattern** | `rate:{client_ip}` | `rate:203.0.113.195` |
-| **Value Format** | ASCII String (Integer counter) | `"5"` |
-| **Time-To-Live (TTL)** | `3600` seconds (1 hour) | Auto-expiring KV key |
-| **Access Pattern** | Read before request execution, Write (increment) on successful validation | Read: 1 KV GET, Write: 1 KV PUT |
+| **Key Pattern** | `rate:{client_ip}` (Extracted via `CF-Connecting-IP` header only) | `rate:203.0.113.195` |
+| **Value Format** | JSON Array of millisecond timestamps | `"[1721970000000, 1721971200000]"` |
+| **Time-To-Live (TTL)** | `3600` seconds (1 hour) | Auto-recycling for inactive IP keys |
+| **Access Pattern** | Read timestamp array, filter in-memory (`now - ts < 3600000`), verify count `< RATE_LIMIT_MAX`, push `now`, write back | Read: 1 KV GET, Write: 1 KV PUT (skipped on HTTP 429) |
 
-### 2.3 Middleware Execution Algorithm
+### 2.3 Key Principles: TTL vs. Array Filtering
+
+- **`expirationTtl` (3600s)**: Controls the lifetime of the **entire KV key**. If an IP produces no new requests within 3600s, Cloudflare physically purges the key to reclaim storage. It does **not** filter individual timestamps inside the array.
+- **Timestamp Array Filtering (`timestamps.filter(...)`)**: The **only** mechanism for purging expired timestamps (older than 1 hour / 3,600,000 ms). Executed dynamically on **every request**.
+- **Fail-Open Strategy**: If `RATE_LIMIT_KV` throws an exception (e.g. KV cluster degradation), the middleware catches the error, logs it (`console.error`), and passes the request through (`next()`) to ensure edge availability.
+
+### 2.4 Known Trade-offs & Limitations
+
+1. **Eventual Consistency**: KV writes take seconds to propagate globally across Cloudflare edge nodes. Concurrent requests hitting different PoPs might be evaluated against slightly stale arrays, allowing minor transient overages.
+2. **Non-Atomic Concurrency**: Parallel requests from the same IP at the exact same millisecond might read the same timestamp array and bypass the threshold momentarily.
+These trade-offs are acceptable for public demo abuse mitigation without incurring the overhead/cost of Durable Objects.
+
+### 2.5 Middleware Execution Algorithm
 
 ```typescript
-export async function onRequest(context: EventContext<Env, any, Record<string, unknown>>) {
-  const { request, env } = context;
-  const clientIp = request.headers.get('cf-connecting-ip') || '127.0.0.1';
-  const kvKey = `rate:${clientIp}`;
-  
-  // Read current count from KV
-  const rawCount = await env.RATE_LIMIT_KV.get(kvKey);
-  const currentCount = rawCount ? parseInt(rawCount, 10) : 0;
-  
-  const MAX_REQUESTS = parseInt(env.RATE_LIMIT_MAX_REQUESTS || '20', 10);
-  const WINDOW_SECONDS = parseInt(env.RATE_LIMIT_WINDOW_SECONDS || '3600', 10);
+export async function onRequest(context: EventContext<Env, any, any>): Promise<Response> {
+  const { request, env, next } = context;
 
-  if (currentCount >= MAX_REQUESTS) {
-    return new Response(
-      JSON.stringify({
-        error: "Demo rate limit exceeded. You can make up to 20 requests per hour.",
-        code: "RATE_LIMIT_EXCEEDED",
-        retryAfter: WINDOW_SECONDS
-      }),
-      {
-        status: 429,
-        headers: {
-          'Content-Type': 'application/json',
-          'Retry-After': WINDOW_SECONDS.toString()
+  // Extract client IP solely via CF-Connecting-IP header to prevent spoofing
+  const clientIp = request.headers.get('cf-connecting-ip') || '127.0.0.1';
+  const kv = env.RATE_LIMIT_KV;
+
+  if (kv) {
+    try {
+      const parsedMax = env.RATE_LIMIT_MAX ? parseInt(env.RATE_LIMIT_MAX, 10) : NaN;
+      const limit = !isNaN(parsedMax) && parsedMax > 0 ? parsedMax : 20;
+
+      const kvKey = `rate:${clientIp}`;
+      const now = Date.now();
+      const WINDOW_MS = 60 * 60 * 1000; // 1 hour sliding window (3600000ms)
+
+      const raw = await kv.get(kvKey);
+      let timestamps: number[] = [];
+      if (raw) {
+        try {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) timestamps = parsed;
+        } catch {
+          timestamps = [];
         }
       }
-    );
+
+      // Core cleanup mechanism: Filter out timestamps older than 1 hour (WINDOW_MS)
+      timestamps = timestamps.filter((ts) => typeof ts === 'number' && now - ts < WINDOW_MS);
+
+      if (timestamps.length >= limit) {
+        const oldestTs = timestamps[0] || now;
+        const retryAfter = Math.max(1, Math.ceil((WINDOW_MS - (now - oldestTs)) / 1000));
+
+        return new Response(
+          JSON.stringify({
+            success: false,
+            error: `Rate limit exceeded. Maximum ${limit} classification requests allowed per hour.`,
+            retryAfter,
+          }),
+          {
+            status: 429,
+            headers: {
+              'Content-Type': 'application/json',
+              'Retry-After': String(retryAfter),
+              'Access-Control-Allow-Origin': '*',
+            },
+          }
+        );
+      }
+
+      timestamps.push(now);
+
+      // expirationTtl (3600s) recycles inactive keys, filter() handles array entry expiration
+      await kv.put(kvKey, JSON.stringify(timestamps), { expirationTtl: 3600 });
+    } catch (err) {
+      // Fail-open strategy
+      console.error('Rate limit KV error (failing open):', err);
+    }
   }
 
-  // Increment counter with TTL reset
-  await env.RATE_LIMIT_KV.put(kvKey, (currentCount + 1).toString(), {
-    expirationTtl: WINDOW_SECONDS
-  });
-
-  return context.next();
+  return await next();
 }
 ```
 
